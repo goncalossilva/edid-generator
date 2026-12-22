@@ -27,7 +27,7 @@
 }
 
 :root {
-  --bg: #f8f8f7;
+  --bg: #fbfbfa;
   --ink: #151619;
   --muted: #595c63;
   --border: #d8d9da;
@@ -47,7 +47,49 @@ body {
   font-family: "Instrument Sans", sans-serif;
   color: var(--ink);
   background: var(--bg);
+  isolation: isolate;
   -webkit-font-smoothing: antialiased;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: -48px;
+  z-index: -1;
+  pointer-events: none;
+  background: url("../images/static.png");
+  image-rendering: pixelated;
+  opacity: 0.05;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body::before {
+    animation: tv-static 1s step-end infinite;
+  }
+
+  .page-hidden::before {
+    animation-play-state: paused;
+  }
+}
+
+/* Jump between offsets of one texture instead of repainting noise every frame. */
+@keyframes tv-static {
+  0%, 100% { transform: translate(0, 0); }
+  6.25% { transform: translate(-31px, 18px); }
+  12.5% { transform: translate(12px, -38px); }
+  18.75% { transform: translate(43px, 30px); }
+  25% { transform: translate(-8px, -12px); }
+  31.25% { transform: translate(23px, 40px); }
+  37.5% { transform: translate(-42px, -26px); }
+  43.75% { transform: translate(35px, 4px); }
+  50% { transform: translate(-16px, 36px); }
+  56.25% { transform: translate(4px, -22px); }
+  62.5% { transform: translate(-38px, 8px); }
+  68.75% { transform: translate(17px, 26px); }
+  75% { transform: translate(-22px, -44px); }
+  81.25% { transform: translate(40px, -14px); }
+  87.5% { transform: translate(-3px, 46px); }
+  93.75% { transform: translate(28px, -32px); }
 }
 
 button {
