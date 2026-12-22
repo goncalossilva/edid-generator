@@ -1229,37 +1229,12 @@
     }
 
     const frlRateLabel = formatFrlRate(maxFrlRate);
-    const dscLabel = dscEnabled
-      ? "On"
-      : dscRequired
-        ? "Off (4:2:0)"
-        : "Off";
     const metadataTmdsHfMhz = maxTmdsHfMhz && maxTmdsHfMhz > 0 ? maxTmdsHfMhz : null;
 
-    const summaryLines = [
-      `Preferred timing: ${formatMode(preferred.mode)} (DTD)`,
-      `CTA modes: ${advertisedModes.length ? advertisedModes.map(formatMode).join(", ") : "None"}`,
-      `DisplayID modes: ${displayIdModes.length ? displayIdModes.map(formatMode).join(", ") : "None"}`,
-      `CTA extension: ${audio ? "Audio" : "No audio"}${hdr ? " + HDR10" : ""}`,
-      `Inferred modes: ${listedModesOnly ? "Reduced (no GTF)" : "Expanded (GTF)"}`,
-      `Color depth: ${deepColor ? "10-bit" : "8-bit"}`,
-      `VRR: ${vrrRange ? `${vrrRange.min}-${vrrRange.max} Hz` : "Off"}`,
-      `Required link: ${hdmiVersion}`,
-      `FRL: ${frlRateLabel || "Not advertised"}`,
-      `DSC: ${dscLabel}`,
-    ];
-
-    const validation = validateEdid(edid);
-    summaryLines.push(
-      validation.issues.length ? "Validation: Issues found" : "Validation: OK"
-    );
-    if (validation.issues.length) {
-      warnings.push(...validation.issues);
-    }
+    warnings.push(...validateEdid(edid).issues);
 
     return {
       bytes: edid,
-      summaryLines,
       warnings,
       hdmiVersion,
       preferredMode: preferred.mode,

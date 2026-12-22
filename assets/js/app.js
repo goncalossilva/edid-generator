@@ -64,13 +64,6 @@ let dscAuto = false;
 let fileDragDepth = 0;
 let importRequest = 0;
 const STORAGE_KEY = "edid-generator-state-v1";
-const RESOLUTION_PRESETS = [
-  { label: "8K", width: 7680, height: 4320 },
-  { label: "4K", width: 3840, height: 2160 },
-  { label: "1440p", width: 2560, height: 1440 },
-  { label: "1080p", width: 1920, height: 1080 },
-  { label: "720p", width: 1280, height: 720 },
-];
 
 function formatMode(mode) {
   return `${mode.width}x${mode.height}@${mode.refresh}Hz`;
@@ -232,10 +225,8 @@ function wirePresetRow(row) {
   const syncPresetSelect = () => {
     const width = Number(widthInput.value);
     const height = Number(heightInput.value);
-    const match = RESOLUTION_PRESETS.find(
-      (preset) => preset.width === width && preset.height === height
-    );
-    presetSelect.value = match ? `${match.width}x${match.height}` : "";
+    presetSelect.value = `${width}x${height}`;
+    if (presetSelect.selectedIndex === -1) presetSelect.value = "";
   };
 
   if (row.dataset.presetWired === "true") {
