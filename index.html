@@ -27,7 +27,7 @@
       content="Build a clean EDID in seconds. Pick a default mode, add alternates, toggle options like HDR or VRR. Timings, CTA and DisplayID data blocks, and HDMI requirements are calculated automatically."
     />
     <meta name="twitter:image" content="https://edid.build/assets/images/og.png" />
-    <meta name="theme-color" content="#f6f2ea" />
+    <meta name="theme-color" content="#f8f8f7" />
     <link rel="canonical" href="https://edid.build/" />
     <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="assets/css/styles.css" />
@@ -35,19 +35,17 @@
   <body>
     <div class="page">
       <header class="hero">
-        <div>
-          <h1>Build a clean EDID in seconds.</h1>
-          <p class="lede">
-            Set the default mode, add alternates, pick options, and download your EDID.
-          </p>
-        </div>
+        <h1>Build a clean <span>EDID</span> in seconds.</h1>
+        <p class="lede">
+          Set the default mode, add alternates, pick options, and download your EDID.
+        </p>
       </header>
 
       <main class="layout">
         <section class="panel">
           <div class="helper import-status" id="import-status" role="status" aria-live="polite" aria-atomic="true" hidden></div>
           <div class="mode-block">
-            <h2>Default Mode</h2>
+            <h2>Default mode</h2>
             <div class="mode-row" data-default="true">
               <label>
                 Preset
@@ -62,23 +60,26 @@
               </label>
               <label>
                 Width
-                <input type="number" min="320" max="7680" value="3840" data-field="width" />
+                <input type="number" min="320" max="7680" value="3840" data-field="width" required />
               </label>
               <label>
                 Height
-                <input type="number" min="200" max="4320" value="2160" data-field="height" />
+                <input type="number" min="200" max="4320" value="2160" data-field="height" required />
               </label>
               <label>
-                Refresh (Hz)
-                <input type="number" min="24" max="240" value="60" data-field="refresh" />
+                <span class="refresh-label">Refresh (Hz)</span>
+                <input type="number" min="24" max="240" value="60" data-field="refresh" aria-label="Refresh (Hz)" required />
               </label>
             </div>
           </div>
 
           <div class="mode-block">
             <div class="mode-header">
-              <h2>Additional Modes</h2>
-              <button class="btn ghost" id="add-mode" type="button" aria-label="Add mode">+ Add mode</button>
+              <h2>
+                <button id="toggle-modes" type="button" aria-controls="extra-modes" hidden></button>
+                <span>Additional modes</span>
+              </h2>
+              <button class="text-action" id="add-mode" type="button" aria-label="Add mode">+ Add mode</button>
             </div>
             <div id="extra-modes"></div>
           </div>
@@ -140,29 +141,49 @@
           </div>
         </section>
 
-        <section class="panel output">
-          <div class="mode-header output-header">
+        <section class="panel" id="output">
+          <div class="mode-header">
             <h2>Output</h2>
-            <button class="btn ghost" id="clear" type="button" hidden title="Clear configuration and restore defaults" aria-label="Clear configuration and restore defaults">
+            <button class="text-action" id="clear" type="button" hidden title="Clear configuration and restore defaults" aria-label="Clear configuration and restore defaults">
               <span aria-hidden="true">×</span> Clear
             </button>
           </div>
-          <div class="summary meta" id="meta-summary"></div>
-          <div class="summary" id="summary"></div>
-          <p class="helper footnote" id="notes"></p>
-          <h2>Downloads</h2>
-          <details class="hex-details">
-            <summary>Hex preview</summary>
-            <pre class="hex" id="hex"></pre>
-          </details>
-          <div class="actions">
-            <button class="btn action primary" id="download" type="button" disabled>
-              Download .bin
-            </button>
-            <button class="btn action secondary" id="copy-hex" type="button" disabled>
-              Copy hex
-            </button>
+          <p id="output-error" role="status"></p>
+          <div id="result" hidden>
+            <svg class="test-card" viewBox="0 0 640 320" role="img" aria-labelledby="aspect-ratio preferred-timing" text-anchor="middle" fill="white">
+              <image href="assets/images/test-card.svg" width="640" height="320" />
+              <text id="aspect-ratio" x="320" y="60" font-size="12.5" letter-spacing="1.45"></text>
+              <text id="preferred-timing" x="320" y="172">
+                <tspan id="preferred-width"></tspan> <tspan class="times">×</tspan> <tspan id="preferred-height"></tspan> / <tspan id="preferred-refresh"></tspan> Hz
+              </text>
+            </svg>
+            <dl id="stats"></dl>
+            <details id="mode-report">
+              <summary><strong id="mode-count"></strong><span id="capabilities"></span></summary>
+              <div class="mode-table">
+                <table aria-label="Advertised refresh rates by resolution">
+                  <thead><tr id="mode-headings"></tr></thead>
+                  <tbody id="mode-rates"></tbody>
+                </table>
+              </div>
+            </details>
           </div>
+          <p class="helper" id="notes" role="status"></p>
+          <div class="utility">
+            <div class="actions">
+              <button id="download" type="button" disabled>
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4 M3 13v4h14v-4" /></svg>
+                Download .bin
+              </button>
+              <button id="copy-hex" type="button" disabled>Copy hex</button>
+            </div>
+            <div class="inspect">
+              <button id="toggle-details" type="button" aria-controls="details" aria-expanded="false" disabled>Details</button>
+              <button id="toggle-hex" type="button" aria-controls="hex" aria-expanded="false" disabled>Hex<span> preview</span></button>
+            </div>
+          </div>
+          <dl id="details" hidden></dl>
+          <pre id="hex" hidden></pre>
         </section>
       </main>
 
@@ -182,7 +203,7 @@
     <template id="mode-template">
       <div class="mode-row">
         <label>
-          Preset
+          <span>Preset</span>
           <select data-field="preset">
             <option value="">Custom</option>
             <option value="7680x4320">8K</option>
@@ -193,18 +214,18 @@
           </select>
         </label>
         <label>
-          Width
-          <input type="number" min="320" max="7680" value="2560" data-field="width" />
+          <span>Width</span>
+          <input type="number" min="320" max="7680" value="2560" data-field="width" required />
         </label>
         <label>
-          Height
-          <input type="number" min="200" max="4320" value="1440" data-field="height" />
+          <span>Height</span>
+          <input type="number" min="200" max="4320" value="1440" data-field="height" required />
         </label>
         <label>
-          Refresh (Hz)
-          <input type="number" min="24" max="240" value="60" data-field="refresh" />
+          <span class="refresh-label">Refresh (Hz)</span>
+          <input type="number" min="24" max="240" value="60" data-field="refresh" aria-label="Refresh (Hz)" required />
         </label>
-        <button class="btn ghost remove-btn" type="button" data-remove title="Remove mode" aria-label="Remove mode">X</button>
+        <button type="button" data-remove title="Remove mode" aria-label="Remove mode">×</button>
       </div>
     </template>
 

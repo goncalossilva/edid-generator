@@ -1,15 +1,28 @@
 const addModeButton = document.getElementById("add-mode");
 const clearButton = document.getElementById("clear");
 const extraModes = document.getElementById("extra-modes");
+const modeToggle = document.getElementById("toggle-modes");
 const audioToggle = document.getElementById("audio-toggle");
 const hdrToggle = document.getElementById("hdr-toggle");
 const deepColorToggle = document.getElementById("deep-color-toggle");
 const dscToggle = document.getElementById("dsc-toggle");
 const vrrToggle = document.getElementById("vrr-toggle");
 const listedModesToggle = document.getElementById("listed-modes-toggle");
-const summary = document.getElementById("summary");
-const metaSummary = document.getElementById("meta-summary");
+const output = document.getElementById("output");
+const outputError = document.getElementById("output-error");
+const resultPanel = document.getElementById("result");
+const stats = document.getElementById("stats");
+const modeReport = document.getElementById("mode-report");
+const modeCount = document.getElementById("mode-count");
+const capabilities = document.getElementById("capabilities");
+const modeHeadings = document.getElementById("mode-headings");
+const modeRates = document.getElementById("mode-rates");
+const details = document.getElementById("details");
 const hexOutput = document.getElementById("hex");
+const inspectors = [
+  [document.getElementById("toggle-details"), details],
+  [document.getElementById("toggle-hex"), hexOutput],
+];
 const downloadButton = document.getElementById("download");
 const copyHexButton = document.getElementById("copy-hex");
 const notes = document.getElementById("notes");
@@ -38,11 +51,12 @@ const optionalHints = {
   },
 };
 
-const { generateEdid, formatHex } = window.EdidCore || {};
+const { generateEdid, formatAspect, formatHex } = window.EdidCore || {};
 const { parseEdid } = window.EdidImport || {};
 
 let lastEdid = null;
 let lastHex = "";
+let multipleModes = false;
 let dscUserOverride = false;
 let deepColorUserOverride = false;
 let deepColorAuto = false;
@@ -62,50 +76,14 @@ function formatMode(mode) {
   return `${mode.width}x${mode.height}@${mode.refresh}Hz`;
 }
 
-function formatModes(modes, separator = ", ") {
-  if (!modes || !modes.length) return "None";
-  return modes.map(formatMode).join(separator);
-}
-
-function formatKHzToMHz(khz) {
-  if (!Number.isFinite(khz)) return "Unknown";
-  const mhz = khz / 1000;
-  const rounded = mhz >= 100 ? Math.round(mhz) : Math.round(mhz * 10) / 10;
-  return `${rounded} MHz`;
+function formatModes(modes) {
+  return modes.map(formatMode).join(" ") || "None";
 }
 
 function formatMHz(mhz) {
   if (!Number.isFinite(mhz)) return "Unknown";
   const rounded = mhz >= 100 ? Math.round(mhz) : Math.round(mhz * 10) / 10;
   return `${rounded} MHz`;
-}
-
-function renderPills(container, items, status = false) {
-  container.innerHTML = "";
-  if (!items.length) {
-    const pill = document.createElement("div");
-    pill.className = `pill${status ? " status" : ""}`;
-    pill.textContent = "No output yet.";
-    container.appendChild(pill);
-    return;
-  }
-  for (const item of items) {
-    const pill = document.createElement("div");
-    pill.className = `pill${item.status ? " status" : ""}`;
-    const label = document.createElement("span");
-    label.className = "pill-label";
-    label.textContent = item.label;
-    const value = document.createElement("span");
-    value.className = "pill-value";
-    value.textContent = item.value;
-    pill.append(label, value);
-    container.appendChild(pill);
-  }
-}
-
-function renderStatus(message) {
-  renderPills(summary, [{ label: "Status", value: message, status: true }], true);
-  if (metaSummary) metaSummary.innerHTML = "";
 }
 
 function readRowValues(row) {
@@ -288,11 +266,26 @@ function addModeRow(values = {}) {
   if (values.height) row.querySelector("[data-field='height']").value = values.height;
   if (values.refresh) row.querySelector("[data-field='refresh']").value = values.refresh;
   row.querySelector("[data-remove]").addEventListener("click", () => {
+    const next = row.nextElementSibling || row.previousElementSibling;
     row.remove();
     handleModeInput();
+    (next?.querySelector("[data-remove]") || addModeButton).focus();
   });
   wirePresetRow(row);
   extraModes.appendChild(fragment);
+  extraModes.hidden = false;
+  return row;
+}
+
+function syncModeToggle() {
+  const count = extraModes.children.length;
+  modeToggle.hidden = count < 2;
+  if (modeToggle.hidden) {
+    extraModes.hidden = false;
+    return;
+  }
+  modeToggle.textContent = `Additional modes (${count})`;
+  modeToggle.ariaExpanded = String(!extraModes.hidden);
 }
 
 function readModeRow(row) {
@@ -345,116 +338,153 @@ function normalizeModes(defaultMode, extraModes) {
 }
 
 function renderOutput(result) {
-  const features = result.features || {};
-  const metadata = result.metadata || {};
-  const displayId = metadata.displayId;
-  const maxTmdsMhz = metadata.maxTmdsHfMhz ?? metadata.maxTmdsHdmiMhz;
-  const frlRate = metadata.frlRate;
-  const dscLabel = metadata.dscEnabled
-    ? "Auto (On)"
-    : metadata.dscRequired
-      ? "Off (4:2:0)"
-      : "Off";
-  const summaryItems = [
-    {
-      label: "Preferred timing",
-      value: result.preferredMode ? formatMode(result.preferredMode) : "Unknown",
-    },
-    {
-      label: "CTA modes",
-      value: formatModes(result.advertisedModes, " "),
-    },
-    {
-      label: "DisplayID modes",
-      value: displayId && displayId.modes.length
-        ? formatModes(displayId.modes, " ")
-        : "Not needed",
-    },
-    {
-      label: "HDMI link",
-      value: metadata.hdmiVersion || "Unknown",
-    },
-    {
-      label: "Max TMDS",
-      value: formatMHz(maxTmdsMhz),
-    },
-    {
-      label: "Max dot clock",
-      value: formatKHzToMHz(metadata.maxPixelClockKHz),
-    },
-    {
-      label: "FRL",
-      value: frlRate || "Not advertised",
-    },
-    {
-      label: "Audio",
-      value: features.audio ? "On" : "Off",
-    },
-    {
-      label: "HDR10",
-      value: features.hdr ? "On" : "Off",
-    },
-    {
-      label: "10-bit color",
-      value: features.deepColor ? "On" : "Off",
-    },
-    {
-      label: "DSC",
-      value: dscLabel,
-    },
-    {
-      label: "VRR",
-      value: metadata.vrrRange
-        ? `${metadata.vrrRange.min}-${metadata.vrrRange.max} Hz`
-        : "Off",
-    },
-    {
-      label: "Inferred modes",
-      value: features.listedModesOnly ? "Reduced (no GTF)" : "Expanded (GTF)",
-    },
-  ];
-  const versionMajor = result.bytes && result.bytes.length > 19 ? result.bytes[18] : null;
-  const versionMinor = result.bytes && result.bytes.length > 19 ? result.bytes[19] : null;
-  const edidVersion = Number.isFinite(versionMajor) && Number.isFinite(versionMinor)
-    ? `${versionMajor}.${versionMinor}`
-    : "Unknown";
-  const extensionCount = result.bytes && result.bytes.length > 126 ? result.bytes[126] : 0;
+  const { bytes, features, metadata, preferredMode } = result;
+  const { displayId, hdmiVersion, vrrRange } = metadata;
+  const clock = formatMHz(metadata.maxPixelClockKHz / 1000);
+  const vrr = vrrRange ? `${vrrRange.min}–${vrrRange.max} Hz` : "Off";
+  outputError.textContent = "";
+  resultPanel.hidden = false;
+  renderTestCard(preferredMode);
+  renderFields(stats, [
+    ["Link", hdmiVersion],
+    ["Max clock", clock],
+    ["Depth", features.deepColor ? "10-bit" : "8-bit"],
+    ["VRR", vrr],
+  ]);
+  renderModeReport(result);
+
   let hasCta = false;
-  if (extensionCount && result.bytes) {
-    for (let i = 1; i <= extensionCount; i += 1) {
-      const offset = i * 128;
-      if (offset < result.bytes.length && result.bytes[offset] === 0x02) {
-        hasCta = true;
-        break;
-      }
-    }
+  for (let offset = 128; offset < bytes.length; offset += 128) {
+    if (bytes[offset] === 0x02) hasCta = true;
   }
-  const metaItems = [
-    { label: "EDID", value: edidVersion },
-    { label: "CTA-861", value: hasCta ? "On" : "Off" },
-    { label: "DisplayID", value: displayId ? "On" : "Off" },
-    { label: "Timing", value: "CVT (auto RB)" },
-  ];
-  renderPills(metaSummary, metaItems);
-  renderPills(summary, summaryItems);
-  hexOutput.textContent = formatHex(result.bytes);
-  notes.textContent = result.warnings.length ? result.warnings.join("\n") : "";
-  downloadButton.disabled = false;
-  copyHexButton.disabled = false;
-  lastEdid = result.bytes;
-  lastHex = hexOutput.textContent;
+  renderFields(details, [
+    ["EDID", `${bytes[18]}.${bytes[19]}`],
+    ["CTA-861", hasCta ? "On" : "Off"],
+    ["DisplayID", displayId ? "On" : "Off"],
+    ["Timing", "CVT (auto RB)"],
+    ["Preferred timing", formatMode(preferredMode)],
+    ["CTA modes", formatModes(result.advertisedModes)],
+    ["DisplayID modes", displayId ? formatModes(displayId.modes) : "Not needed"],
+    ["HDMI link", hdmiVersion],
+    ["Max TMDS", formatMHz(metadata.maxTmdsHfMhz ?? metadata.maxTmdsHdmiMhz)],
+    ["Max dot clock", clock],
+    ["FRL", metadata.frlRate || "Not advertised"],
+    ["Audio", features.audio ? "On" : "Off"],
+    ["HDR10", features.hdr ? "On" : "Off"],
+    ["10-bit color", features.deepColor ? "On" : "Off"],
+    ["DSC", metadata.dscEnabled ? "On" : metadata.dscRequired ? "Off (4:2:0)" : "Off"],
+    ["VRR", vrr],
+    ["Inferred modes", features.listedModesOnly ? "Reduced (no GTF)" : "Expanded (GTF)"],
+  ]);
+  notes.textContent = result.warnings.join("\n");
+  setOutputBytes(bytes);
+}
+
+function renderTestCard({ width, height, refresh }) {
+  document.getElementById("aspect-ratio").textContent = `PREFERRED / ${formatAspect(width, height)}`;
+  document.getElementById("preferred-width").textContent = width;
+  document.getElementById("preferred-height").textContent = height;
+  document.getElementById("preferred-refresh").textContent = refresh;
+}
+
+function renderFields(container, fields) {
+  container.textContent = "";
+  for (const [label, value] of fields) {
+    const row = document.createElement("div");
+    const term = document.createElement("dt");
+    const description = document.createElement("dd");
+    term.textContent = label;
+    description.textContent = value;
+    row.append(term, description);
+    container.appendChild(row);
+  }
+}
+
+function renderModeReport({ advertisedModes, metadata, preferredMode, features, bytes }) {
+  const seen = new Set();
+  const rows = new Map();
+  const sources = new Set();
+  function add(mode, source) {
+    const key = formatMode(mode);
+    if (seen.has(key)) return;
+    seen.add(key);
+    sources.add(source);
+    const resolution = `${mode.width} × ${mode.height}`;
+    if (!rows.has(resolution)) rows.set(resolution, { "CTA-861": [], DisplayID: [], Base: [] });
+    rows.get(resolution)[source].push(mode.refresh);
+  }
+  for (const mode of advertisedModes) add(mode, "CTA-861");
+  for (const mode of metadata.displayId?.modes || []) add(mode, "DisplayID");
+  // A fallback preferred timing may not be among the requested modes in either extension.
+  add(preferredMode, "Base");
+
+  if (multipleModes !== (seen.size > 1)) {
+    multipleModes = seen.size > 1;
+    modeReport.open = multipleModes;
+  }
+  modeCount.textContent = `${seen.size} ${seen.size === 1 ? "mode" : "modes"}`;
+  modeCount.title = `${bytes.length} bytes · ${bytes.length / 128} blocks`;
+  capabilities.textContent = [
+    features.audio && "LPCM",
+    features.hdr && "HDR10",
+    features.dsc && "DSC",
+    features.listedModesOnly && "Reduced modes",
+  ].filter(Boolean).join(" · ");
+
+  modeHeadings.textContent = "";
+  modeHeadings.appendChild(tableCell("th", "Resolution"));
+  for (const source of sources) modeHeadings.appendChild(tableCell("th", `${source} (Hz)`));
+  modeRates.textContent = "";
+  for (const [resolution, rates] of rows) {
+    const row = document.createElement("tr");
+    const heading = tableCell("th", resolution);
+    heading.scope = "row";
+    row.appendChild(heading);
+    for (const source of sources) {
+      const sorted = rates[source].sort((a, b) => a - b);
+      row.appendChild(tableCell("td", sorted.join(", ") || "—"));
+    }
+    modeRates.appendChild(row);
+  }
+}
+
+function tableCell(tag, text) {
+  const cell = document.createElement(tag);
+  cell.textContent = text;
+  return cell;
+}
+
+function renderStatus(message) {
+  resultPanel.hidden = true;
+  outputError.textContent = message;
+  details.textContent = "";
+  notes.textContent = "";
+  showInspector(null);
+  setOutputBytes(null);
+}
+
+function setOutputBytes(bytes) {
+  lastEdid = bytes;
+  lastHex = bytes ? formatHex(bytes) : "";
+  hexOutput.textContent = lastHex;
+  copyHexButton.textContent = "Copy hex";
+  downloadButton.disabled = !bytes;
+  copyHexButton.disabled = !bytes;
+  for (const [button] of inspectors) button.disabled = !bytes;
+}
+
+function showInspector(selected) {
+  for (const [button, panel] of inspectors) {
+    panel.hidden = panel !== selected;
+    button.ariaExpanded = String(!panel.hidden);
+  }
 }
 
 function handleGenerate() {
   syncClearButton();
-  lastEdid = null;
-  lastHex = "";
-  hexOutput.textContent = "";
-  notes.textContent = "";
-  downloadButton.disabled = true;
-  copyHexButton.disabled = true;
+  syncModeToggle();
 
-  if (!generateEdid || !formatHex) {
+  if (!generateEdid || !formatAspect || !formatHex) {
     renderStatus("EDID engine not loaded.");
     return;
   }
@@ -651,14 +681,33 @@ document.addEventListener("visibilitychange", () => {
 clearButton.addEventListener("click", clearConfiguration);
 
 addModeButton.addEventListener("click", () => {
-  addModeRow();
+  const row = addModeRow();
   handleModeInput();
+  row.querySelector("[data-field='preset']").focus();
 });
 
+modeToggle.addEventListener("click", () => {
+  extraModes.hidden = !extraModes.hidden;
+  syncModeToggle();
+});
+
+for (const [button, panel] of inspectors) {
+  button.addEventListener("click", () => showInspector(panel.hidden ? panel : null));
+}
+
+function syncStickyOutput() {
+  output.classList.toggle("fits", output.offsetHeight + 48 <= window.innerHeight);
+}
+
+new ResizeObserver(syncStickyOutput).observe(output);
+window.addEventListener("resize", syncStickyOutput);
+
 copyHexButton.addEventListener("click", async () => {
-  if (!lastHex) return;
+  const hex = lastHex;
+  if (!hex) return;
   try {
-    await navigator.clipboard.writeText(lastHex);
+    await navigator.clipboard.writeText(hex);
+    if (hex !== lastHex) return;
     copyHexButton.textContent = "Copied";
     setTimeout(() => {
       copyHexButton.textContent = "Copy hex";

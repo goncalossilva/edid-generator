@@ -55,6 +55,11 @@
     return x;
   }
 
+  function formatAspect(width, height) {
+    const div = gcd(width, height);
+    return `${width / div}:${height / div}`;
+  }
+
   function approximateAspect(width, height) {
     const known = [
       { label: "4:3", ratio: 4 / 3 },
@@ -72,10 +77,7 @@
         best = { label: entry.label, delta };
       }
     }
-    if (best) return best.label;
-
-    const div = gcd(width, height);
-    return `${width / div}:${height / div}`;
+    return best ? best.label : formatAspect(width, height);
   }
 
   function findCtaVic(mode) {
@@ -1156,7 +1158,7 @@
     const displayIdKeys = new Set(displayIdResult.modes.map((info) => info.key));
     const displayIdModes = displayIdResult.modes.map((info) => info.mode);
     if (displayIdModes.length) {
-      warnings.push("DisplayID modes may be ignored by some HDMI sources. Use DP if missing.");
+      warnings.push("Some HDMI sources ignore DisplayID modes. If any are missing, try DisplayPort.");
     }
 
     const maxClockMHz = maxPixelClockKHz / 1000;
@@ -1349,6 +1351,7 @@
 
   return {
     generateEdid,
+    formatAspect,
     formatHex,
     validateEdid,
   };

@@ -8,6 +8,8 @@ Open `index.html` in a browser (or head to https://edid.build). Use the form to 
 
 Modes use whole numbers: width 320–7680, height 200–4320, and refresh 24–240 Hz. Invalid rows must be corrected before downloading.
 
+The test card shows the preferred timing written to the EDID, which can differ from the default mode if it exceeds the base block’s limits. Expand the mode count to see the advertised refresh rates grouped by resolution and extension.
+
 Use **Clear** beside **Output** to start over: restore the default 4K60 mode and options, remove additional modes, and replace the saved configuration.
 
 To start from an existing EDID, drag one binary EDID file onto the page. A valid file with supported modes replaces the configurator values; invalid files leave them unchanged. Files are processed locally in your browser. Hex text is not supported.
@@ -83,3 +85,5 @@ This project includes or derives data from the following open source projects:
 - License: MIT (X11-style)
 
 Copies of the licenses are available in their respective repositories.
+
+The bundled IBM Plex Mono, Instrument Sans, and Jersey 10 fonts are licensed under the [SIL Open Font License 1.1](assets/css/fonts/OFL.txt).

@@ -21,6 +21,7 @@ for (const entry of fs.readdirSync(outputDir)) {
 globalThis.CTA_VIC = require(path.join(rootDir, "data", "cta-861-g-vic.json"));
 const { generateEdid } = require(path.join(rootDir, "assets", "js", "edid-core.js"));
 
+const displayIdWarning = "Some HDMI sources ignore DisplayID modes. If any are missing, try DisplayPort.";
 const cases = [
   {
     name: "basic-1080p",
@@ -148,9 +149,7 @@ const cases = [
     hdr: false,
     deepColor: true,
     vrr: false,
-    expectedWarnings: [
-      "DisplayID modes may be ignored by some HDMI sources. Use DP if missing.",
-    ],
+    expectedWarnings: [displayIdWarning],
     expectedDecodeWarnings: [],
   },
   {
@@ -164,9 +163,7 @@ const cases = [
     hdr: false,
     deepColor: false,
     vrr: false,
-    expectedWarnings: [
-      "DisplayID modes may be ignored by some HDMI sources. Use DP if missing.",
-    ],
+    expectedWarnings: [displayIdWarning],
     expectedDecodeWarnings: [],
   },
   {
@@ -180,9 +177,7 @@ const cases = [
     hdr: false,
     deepColor: false,
     vrr: false,
-    expectedWarnings: [
-      "DisplayID modes may be ignored by some HDMI sources. Use DP if missing.",
-    ],
+    expectedWarnings: [displayIdWarning],
     expectedDecodeWarnings: [],
   },
   {
@@ -250,9 +245,7 @@ const cases = [
     deepColor: true,
     dsc: true,
     vrr: false,
-    expectedWarnings: [
-      "DisplayID modes may be ignored by some HDMI sources. Use DP if missing.",
-    ],
+    expectedWarnings: [displayIdWarning],
     expectedDecodeWarnings: [],
   },
   {
@@ -284,7 +277,7 @@ const cases = [
     dsc: true,
     vrr: false,
     expectedWarnings: [
-      "DisplayID modes may be ignored by some HDMI sources. Use DP if missing.",
+      displayIdWarning,
       "Default mode can't fit base EDID timing limits. Lower resolution or refresh rate, or a fallback will be used.",
     ],
     expectedDecodeWarnings: [
@@ -303,7 +296,7 @@ const cases = [
     dsc: true,
     vrr: false,
     expectedWarnings: [
-      "DisplayID modes may be ignored by some HDMI sources. Use DP if missing.",
+      displayIdWarning,
       "Default mode can't fit base EDID timing limits. Lower resolution or refresh rate, or a fallback will be used.",
       "No mode fits in the EDID base block. Falling back to 640x480@60.",
     ],
@@ -324,7 +317,7 @@ const cases = [
     dsc: false,
     vrr: false,
     expectedWarnings: [
-      "DisplayID modes may be ignored by some HDMI sources. Use DP if missing.",
+      displayIdWarning,
       "DSC off, assuming 4:2:0: DSC required by bandwidth but you disabled it.",
     ],
     expectedDecodeWarnings: [],

@@ -4,6 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
+globalThis.CTA_VIC = require("../data/cta-861-g-vic.json");
+const edidCore = require("../assets/js/edid-core.js");
 const appSource = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8");
 const STORAGE_KEY = "edid-generator-state-v1";
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -161,7 +163,7 @@ class NumberInput extends Element {
     this.min = String(min);
     this.max = String(max);
     this.step = ""; // Number inputs default to an integer step when HTML omits it.
-    this.required = false;
+    this.required = true;
   }
 
   set value(value) {
@@ -210,14 +212,16 @@ function makeRow(values = { width: 2560, height: 1440, refresh: 60 }, ownerDocum
   return row;
 }
 
-function createApp({ storedState = oldState, warnings = [], storageFailure = null } = {}) {
+function createApp({ storedState = oldState, warnings = [], storageFailure = null, core } = {}) {
   const document = new Events();
   const nodes = Object.fromEntries([
-    "add-mode", "clear", "extra-modes", ...Object.values(optionIds), "summary", "meta-summary", "hex",
+    "add-mode", "clear", "toggle-modes", "extra-modes", ...Object.values(optionIds), "output", "output-error",
+    "result", "aspect-ratio", "preferred-width", "preferred-height", "preferred-refresh", "stats", "mode-report",
+    "mode-count", "capabilities", "mode-headings", "mode-rates", "toggle-details", "details", "toggle-hex", "hex",
     "download", "copy-hex", "notes", "drop-overlay", "import-status", "mode-template",
   ].map((id) => [id, new Element("div", document)]));
   nodes["audio-toggle"].defaultChecked = nodes["audio-toggle"].checked = true;
-  for (const id of ["clear", "drop-overlay", "import-status"]) nodes[id].hidden = true;
+  for (const id of ["clear", "drop-overlay", "import-status", "result", "details", "hex"]) nodes[id].hidden = true;
   for (const id of ["download", "copy-hex"]) nodes[id].disabled = true;
   const defaultRow = makeRow({ width: 3840, height: 2160, refresh: 60 }, document);
   const selectors = new Map([[".mode-row[data-default='true']", defaultRow]]);
@@ -268,7 +272,8 @@ function createApp({ storedState = oldState, warnings = [], storageFailure = nul
     },
   };
   const window = Object.assign(new Events(), {
-    EdidCore: {
+    EdidCore: core || {
+      formatAspect: edidCore.formatAspect,
       generateEdid(settings) {
         generated.push(clone(settings));
         // A deterministic output plus a minimal bandwidth-dependent auto-DSC signal.
@@ -308,6 +313,7 @@ function createApp({ storedState = oldState, warnings = [], storageFailure = nul
   vm.runInNewContext(appSource, {
     document,
     window,
+    ResizeObserver: class { observe() {} },
     console: { ...console, warn: (...args) => loggedWarnings.push(args) },
     navigator: { clipboard: { async writeText(text) { copied.push(text); } } },
     Blob,
@@ -341,7 +347,7 @@ function createApp({ storedState = oldState, warnings = [], storageFailure = nul
         preset: defaultRow.querySelector("[data-field='preset']").value,
         hints: [...selectors].filter(([key]) => key !== ".mode-row[data-default='true']")
           .map(([key, node]) => [key, node.hidden]),
-        output: ["summary", "meta-summary", "hex", "notes"].map((id) => nodes[id].textContent),
+        output: ["stats", "details", "hex", "notes", "mode-rates", "output-error"].map((id) => nodes[id].textContent),
         disabled: [nodes.download.disabled, nodes["copy-hex"].disabled],
         clearHidden: nodes.clear.hidden,
         storage: [...storage],
@@ -405,6 +411,70 @@ const invalidDrops = [
   },
 ];
 
+test("the mode report groups actual CTA and DisplayID rates and counts the preferred mode once", () => {
+  const storedState = {
+    defaultMode: { width: 3840, height: 2160, refresh: 60 },
+    extraModes: [120, 48, 144, 60].map((refresh) => ({ width: 3840, height: 2160, refresh })),
+    options: { audio: true, vrr: true, hdr: true, deepColor: true },
+  };
+  const { nodes } = createApp({ storedState, core: edidCore });
+  assert.equal(nodes["mode-count"].textContent, "4 modes");
+  assert.equal(nodes["mode-report"].open, true);
+  assert.deepEqual(nodes["mode-headings"].children.map((cell) => cell.textContent),
+    ["Resolution", "CTA-861 (Hz)", "DisplayID (Hz)"]);
+  assert.deepEqual(nodes["mode-rates"].children.map((row) => row.children.map((cell) => cell.textContent)),
+    [["3840 × 2160", "48, 60, 120", "144"]]);
+  assert.match(nodes.stats.textContent, /10-bit/);
+  assert.match(nodes.stats.textContent, /48–144 Hz/);
+  assert.match(nodes.capabilities.textContent, /LPCM.*HDR10/);
+  assert.match(nodes.notes.textContent, /Duplicate mode removed/);
+  nodes["mode-report"].open = false;
+  nodes["toggle-modes"].click();
+  assert.equal(nodes["extra-modes"].hidden, true);
+  const hex = nodes.hex.textContent;
+  nodes["audio-toggle"].fire("change");
+  assert.equal(nodes.hex.textContent, hex, "Folding the form must not omit any modes");
+  assert.equal(nodes["mode-report"].open, false, "Editing must preserve a collapsed report");
+  nodes["add-mode"].click();
+  assert.equal(nodes["extra-modes"].hidden, false);
+  assert.equal(nodes["mode-count"].textContent, "5 modes");
+  nodes.clear.click();
+  assert.equal(nodes["mode-count"].textContent, "1 mode");
+  assert.equal(nodes["mode-report"].open, false);
+  assert.equal(nodes["toggle-modes"].hidden, true);
+});
+
+test("the test card and mode report include a fallback preferred timing not in the form", () => {
+  const storedState = { defaultMode: { width: 7680, height: 4320, refresh: 60 } };
+  const { nodes } = createApp({ storedState, core: edidCore });
+  assert.equal(nodes["preferred-width"].textContent, "640");
+  assert.equal(nodes["preferred-height"].textContent, "480");
+  assert.equal(nodes["preferred-refresh"].textContent, "60");
+  assert.match(nodes["aspect-ratio"].textContent, /4:3/);
+  assert.equal(nodes["mode-count"].textContent, "2 modes");
+  assert.match(nodes["mode-headings"].textContent, /Base/);
+  assert.match(nodes["mode-rates"].textContent, /640 × 480/);
+  assert.match(nodes["mode-rates"].textContent, /7680 × 4320/);
+  assert.match(nodes.capabilities.textContent, /DSC/);
+});
+
+test("switching inspectors and invalidating the output cannot leave a stale preview open", () => {
+  const { nodes, defaultRow } = createApp();
+  nodes["toggle-details"].click();
+  assert.equal(nodes.details.hidden, false);
+  nodes["toggle-hex"].click();
+  assert.equal(nodes.details.hidden, true);
+  assert.equal(nodes.hex.hidden, false);
+  defaultRow.querySelector("[data-field='refresh']").value = "";
+  defaultRow.fire("input");
+  assert.equal(nodes.hex.hidden, true);
+  assert.equal(nodes["toggle-hex"].disabled, true);
+  assert.equal(nodes["toggle-details"].disabled, true);
+  nodes.clear.click();
+  assert.equal(nodes["toggle-hex"].disabled, false);
+  assert.equal(nodes["toggle-details"].disabled, false);
+});
+
 test("invalid default and additional mode edits clear output until the row is fixed", async (t) => {
   const invalidValues = [
     ["width", ""], ["width", "not a number"], ["width", "Infinity"], ["width", "0x500"],
@@ -426,10 +496,11 @@ test("invalid default and additional mode edits clear output until the row is fi
         eventTarget.fire("input");
 
         assert.equal(app.generated.length, generations, "An invalid row must not be silently omitted");
-        assert.match(app.nodes.summary.textContent,
+        assert.match(app.nodes["output-error"].textContent,
           kind === "default" ? /valid default mode/ : /valid additional mode \(row 2\)/);
-        assert.match(app.nodes.summary.textContent, /whole numbers.*limits/);
-        for (const id of ["hex", "notes", "meta-summary"]) assert.equal(app.nodes[id].textContent, "");
+        assert.match(app.nodes["output-error"].textContent, /whole numbers.*limits/);
+        assert.equal(app.nodes.result.hidden, true);
+        for (const id of ["hex", "notes", "details"]) assert.equal(app.nodes[id].textContent, "");
         assert.equal(app.nodes.download.disabled, true);
         assert.equal(app.nodes["copy-hex"].disabled, true);
         // Invoke handlers directly too: disabled buttons must not retain stale downloadable data.
@@ -447,6 +518,8 @@ test("invalid default and additional mode edits clear output until the row is fi
         assert.ok(app.generated.length > generations);
         assert.deepEqual(app.generated.at(-1), app.formSettings());
         assert.notEqual(app.nodes.hex.textContent, originalHex);
+        assert.equal(app.nodes.result.hidden, false);
+        assert.equal(app.nodes["output-error"].textContent, "");
         assert.equal(app.nodes.download.disabled, false);
         assert.equal(app.nodes["copy-hex"].disabled, false);
         app.nodes.download.fire("click");
@@ -468,7 +541,7 @@ test("mode validation honors native input constraints and accepts inclusive limi
   width.value = "1921";
   app.defaultRow.fire("input");
   assert.equal(app.nodes.download.disabled, true);
-  assert.match(app.nodes.summary.textContent, /valid default mode/);
+  assert.match(app.nodes["output-error"].textContent, /valid default mode/);
   width.value = "1922";
   app.defaultRow.fire("input");
   assert.equal(app.nodes.download.disabled, false);
@@ -837,7 +910,7 @@ test("clear replaces imported settings and warnings with persisted startup defau
       assert.notEqual(app.nodes.hex.textContent, before.output[2]);
       assert.equal(app.nodes.download.disabled, false);
       assert.equal(app.nodes["copy-hex"].disabled, false);
-      for (const id of ["summary", "meta-summary", "notes"]) {
+      for (const id of ["stats", "mode-rates", "details", "notes"]) {
         assert.equal(app.nodes[id].textContent, startup.nodes[id].textContent);
       }
       assert.deepEqual(app.snapshot().hints, startup.snapshot().hints);
@@ -881,7 +954,7 @@ test("clear recovers invalid default and additional modes with usable new output
       assert.equal(app.nodes.download.disabled, false);
       assert.equal(app.nodes["copy-hex"].disabled, false);
       assert.ok(app.nodes.hex.textContent);
-      assert.equal(app.nodes.summary.textContent, startup.nodes.summary.textContent);
+      assert.equal(app.nodes.stats.textContent, startup.nodes.stats.textContent);
       assertClearStatus(app);
       assert.equal(app.document.activeElement, app.defaultRow.querySelector("[data-field='width']"));
       assert.deepEqual(app.saved(), startup.saved());
