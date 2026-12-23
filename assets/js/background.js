@@ -1,93 +1,75 @@
 (() => {
-  const noise = document.getElementById("static");
-  const scanlines = document.getElementById("scanlines");
-  const curvature = 0.087;
-  const tileSize = 256;
-  const tile = makeNoiseTile();
+  const canvas = document.getElementById("scanlines");
+  const curvature = 0.88;
+  const intensity = 0.66;
 
-  // Both layers use the same radial lens. Only the noise moves, via CSS.
-  new ResizeObserver(() => {
-    const width = scanlines.clientWidth;
-    const height = scanlines.clientHeight;
-    if (!width || !height) return;
-    drawStatic(width, height);
-    drawScanlines(width, height);
-  }).observe(scanlines);
+  new ResizeObserver(draw).observe(canvas);
+  watchResolution();
 
-  function drawStatic(width, height) {
-    // Include the extra pixels that slide into view during the animation.
-    const cols = noise.clientWidth;
-    const rows = noise.clientHeight;
-    noise.width = cols;
-    noise.height = rows;
-    const ctx = noise.getContext("2d", { alpha: false });
+  // Moving between displays can change pixel density without resizing the window.
+  function watchResolution() {
+    const resolution = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    resolution.addEventListener("change", () => {
+      watchResolution();
+      draw();
+    }, { once: true });
+  }
+
+  function draw() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const scale = Math.min(2, window.devicePixelRatio);
+    const cols = Math.round(width * scale);
+    const rows = Math.round(height * scale);
+    if (!cols || !rows) return;
+
+    canvas.width = cols;
+    canvas.height = rows;
+    const ctx = canvas.getContext("2d");
     const image = ctx.createImageData(cols, rows);
     const pixels = image.data;
-    const mask = tileSize - 1;
-    let i = 0;
-    for (let y = 0; y < rows; y++) {
-      const dy = y + 0.5 - rows / 2;
-      const v2 = (2 * dy / height) ** 2;
+    const beam = makeBeam(scale);
+    const pitch = Math.max(5, Math.round((width < 700 ? 4.5 : 5) * scale));
+
+    // Bend and darken the lines toward the sides, less sharply on tall screens.
+    const bend = curvature * Math.min(0.42, 0.31 * Math.sqrt(width / height));
+    const warp = new Float32Array(cols);
+    const contrast = new Float32Array(cols);
+    for (let x = 0; x < cols; x++) {
+      const u2 = ((2 * x + 1) / cols - 1) ** 2;
+      warp[x] = 1 + bend * u2;
+      contrast[x] = intensity * (11 + 14 * u2);
+    }
+
+    // Sample the top half of the screen and mirror each row vertically.
+    const stride = cols * 4;
+    for (let y = 0; y < rows / 2; y++) {
+      const v = (rows - 1 - 2 * y) / rows;
+      const sweep = v * rows * (beam.length / 2) / pitch;
+      const phase = 0.05 * curvature * v * v * sweep;
+      const edge = intensity * 6 * v * v;
+      let i = y * stride;
       for (let x = 0; x < cols; x++) {
-        const dx = x + 0.5 - cols / 2;
-        const lens = curvature * ((2 * dx / width) ** 2 + v2);
-        const sx = Math.round(x + dx * lens) & mask;
-        const sy = Math.round(y + dy * lens) & mask;
-        const gray = tile[sy * tileSize + sx];
+        const sample = Math.floor(sweep * warp[x] + phase) % beam.length;
+        const gray = Math.round(248 + beam[sample] * (contrast[x] + edge));
         pixels[i++] = gray;
         pixels[i++] = gray;
-        pixels[i++] = gray;
+        pixels[i++] = gray - 1;
         pixels[i++] = 255;
       }
+      pixels.copyWithin((rows - 1 - y) * stride, y * stride, i);
     }
     ctx.putImageData(image, 0, 0);
   }
 
-  function drawScanlines(width, height) {
-    const scale = Math.min(2, window.devicePixelRatio);
-    scanlines.width = Math.round(width * scale);
-    scanlines.height = Math.round(height * scale);
-    const ctx = scanlines.getContext("2d");
-    ctx.scale(scale, scale);
-    const ink = ctx.createLinearGradient(0, 0, width, 0);
-    ink.addColorStop(0, "rgba(20, 23, 29, 0.091)");
-    ink.addColorStop(0.18, "rgba(20, 23, 29, 0.054)");
-    ink.addColorStop(0.5, "rgba(20, 23, 29, 0.025)");
-    ink.addColorStop(0.82, "rgba(20, 23, 29, 0.054)");
-    ink.addColorStop(1, "rgba(20, 23, 29, 0.091)");
-    ctx.strokeStyle = ink;
-
-    // Invert the lens along each horizontal line, extending beyond the corners.
-    const extent = height * 0.675;
-    for (let line = -extent; line <= extent; line += 4) {
-      ctx.beginPath();
-      for (let x = 0; x < width + 8; x += 8) {
-        const u = 2 * x / width - 1;
-        let y = line;
-        for (let i = 0; i < 3; i++) {
-          y = line / (1 + curvature * (u * u + (2 * y / height) ** 2));
-        }
-        ctx.lineTo(x, y + height / 2);
-      }
-      ctx.stroke();
+  // One scanline cycle, with a tighter dark gap on high-density displays.
+  function makeBeam(scale) {
+    const beam = new Float32Array(512);
+    const density = Math.max(1, scale);
+    for (let i = 0; i < beam.length; i++) {
+      const wave = (1 + Math.cos(2 * Math.PI * i / beam.length)) / 2;
+      beam[i] = 0.54 - 0.14 * density - wave ** (2.8 * density - 1.2);
     }
-  }
-
-  // Short horizontal runs mixed with fine grain give the static its TV texture.
-  function makeNoiseTile() {
-    const tile = new Uint8ClampedArray(tileSize * tileSize);
-    for (let y = 0; y < tileSize; y++) {
-      const gain = 0.87 + Math.random() * 0.18 + (y % 2) * 0.08;
-      let x = 0;
-      while (x < tileSize) {
-        const signal = Math.random() ** 2.95;
-        const end = Math.min(tileSize, x + 1 + Math.floor(3.2 * Math.random() ** 2.4));
-        for (; x < end; x++) {
-          const density = gain * (0.82 * signal + 0.18 * Math.random() ** 2.1);
-          tile[y * tileSize + x] = 255 * (1 - density);
-        }
-      }
-    }
-    return tile;
+    return beam;
   }
 })();

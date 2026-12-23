@@ -665,14 +665,9 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") setFileDrag(false);
 });
 window.addEventListener("blur", () => setFileDrag(false));
-
-function syncPageVisibility() {
-  document.body.classList.toggle("page-hidden", document.hidden);
+document.addEventListener("visibilitychange", () => {
   if (document.hidden) setFileDrag(false);
-}
-
-document.addEventListener("visibilitychange", syncPageVisibility);
-syncPageVisibility();
+});
 
 clearButton.addEventListener("click", clearConfiguration);
 

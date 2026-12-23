@@ -212,7 +212,7 @@ function makeRow(values = { width: 2560, height: 1440, refresh: 60 }, ownerDocum
   return row;
 }
 
-function createApp({ storedState = oldState, warnings = [], storageFailure = null, core, hidden = false } = {}) {
+function createApp({ storedState = oldState, warnings = [], storageFailure = null, core } = {}) {
   const document = new Events();
   const nodes = Object.fromEntries([
     "add-mode", "clear", "toggle-modes", "extra-modes", ...Object.values(optionIds), "output", "output-error",
@@ -243,7 +243,7 @@ function createApp({ storedState = oldState, warnings = [], storageFailure = nul
   };
   Object.assign(document, {
     body: new Element("body", document),
-    hidden,
+    hidden: false,
     getElementById: (id) => nodes[id] || null,
     querySelector: (selector) => selectors.get(selector) || null,
     createElement: (tagName) => new Element(tagName, document),
@@ -683,17 +683,6 @@ test("nested file drags stay visible until the last leave, and dragover advertis
   assertOverlay(app, true);
   app.drag("dragleave");
   assertOverlay(app, false);
-});
-
-test("a background tab starts paused and follows subsequent visibility changes", () => {
-  const { document } = createApp({ hidden: true });
-  assert.ok(document.body.classList.contains("page-hidden"));
-  document.hidden = false;
-  document.fire("visibilitychange");
-  assert.ok(!document.body.classList.contains("page-hidden"));
-  document.hidden = true;
-  document.fire("visibilitychange");
-  assert.ok(document.body.classList.contains("page-hidden"));
 });
 
 test("leaving/cancelling the browser clears the overlay and resets nested drag state", async (t) => {
