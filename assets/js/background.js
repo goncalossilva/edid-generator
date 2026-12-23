@@ -2,11 +2,9 @@
   const canvas = document.getElementById("scanlines");
   const curvature = 0.10;
   const intensity = 0.66;
-  let resizeLens;
 
   new ResizeObserver(draw).observe(canvas);
   watchResolution();
-  resizeLens = window.createLens?.(() => { resizeLens = null; });
 
   // Moving between displays can change pixel density without resizing the window.
   function watchResolution() {
@@ -25,12 +23,11 @@
     const rows = Math.round(height * scale);
     if (!cols || !rows) return;
 
-    // A coordinate scales with its own square and the perpendicular one.
-    // Use the same projection for the glass, pointer targets, and scanlines.
     const strength = 0.24 * curvature;
     const shape = width / height / 1.45;
-    const horizontal = [1 - 0.29 * strength, 0.24 * strength, 0.64 * strength * Math.min(1.7, shape ** -0.75)];
-    const vertical = [1 - 0.265 * strength, 0.20 * strength, 1.16 * strength * Math.min(1.2, shape ** 0.72)];
+    const bendX = 0.64 * strength * Math.min(1.7, shape ** -0.75);
+    const bendY = 1.16 * strength * Math.min(1.2, shape ** 0.72);
+    const rim = 0.122 * Math.min(width, height, 1100);
 
     canvas.width = cols;
     canvas.height = rows;
@@ -42,10 +39,15 @@
 
     const warp = new Float32Array(cols);
     const contrast = new Float32Array(cols);
+    const side = new Float32Array(cols);
+    const bow = new Float32Array(cols);
     for (let x = 0; x < cols; x++) {
-      const u2 = ((2 * x + 1) / cols - 1) ** 2;
-      warp[x] = vertical[0] + vertical[2] * u2;
+      const u = (2 * x + 1) / cols - 1;
+      const u2 = u * u;
+      warp[x] = 1 - 0.265 * strength + bendY * u2;
       contrast[x] = intensity * (11 + 14 * u2);
+      side[x] = 1 - (1 - Math.abs(u)) * width / (2 * rim);
+      bow[x] = bendY * (1 - u2) * height / (2 * rim);
     }
 
     // Sample the top half of the screen and mirror each row vertically.
@@ -53,21 +55,26 @@
     for (let y = 0; y < rows / 2; y++) {
       const v = (rows - 1 - 2 * y) / rows;
       const sweep = v * rows * (beam.length / 2) / pitch;
-      const phase = vertical[1] * v * v * sweep;
+      const phase = 0.20 * strength * v * v * sweep;
       const edge = intensity * 6 * v * v;
+      const top = 1 - (1 - v) * height / (2 * rim);
+      const inset = bendX * (1 - v * v) * width / (2 * rim);
       let i = y * stride;
       for (let x = 0; x < cols; x++) {
         const sample = Math.floor(sweep * warp[x] + phase) % beam.length;
         const gray = Math.round(248 + beam[sample] * (contrast[x] + edge));
-        pixels[i++] = gray;
-        pixels[i++] = gray;
-        pixels[i++] = gray - 1;
+        // Light falls off along the curved rim, most strongly at the corners.
+        const dx = Math.max(0, side[x] - inset);
+        const dy = Math.max(0, top - bow[x]);
+        const shade = 0.155 * (dx * dx * dx + dy * dy * dy) + 0.043 * (dx * dy) ** 2;
+        pixels[i++] = gray + (29 - gray) * shade;
+        pixels[i++] = gray + (33 - gray) * shade;
+        pixels[i++] = gray - 1 + (39 - gray) * shade;
         pixels[i++] = 255;
       }
       pixels.copyWithin((rows - 1 - y) * stride, y * stride, i);
     }
     ctx.putImageData(image, 0, 0);
-    resizeLens?.({ width, height, scale, horizontal, vertical });
   }
 
   // One scanline cycle, with a tighter dark gap on high-density displays.

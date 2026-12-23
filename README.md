@@ -21,7 +21,7 @@ Import is a starting point, not a lossless edit: display identity, exact timings
 ### How it's built
 
 - Static HTML/CSS/JS with no build step; generation lives in `assets/js/edid-core.js` and binary import in `assets/js/edid-import.js`.
-- The stationary scanlines and interface share a 10% CRT curve. The interface stays flat when opened directly from disk, on touch devices, or without working HTML-in-Canvas, WebGL 2, and mouse hit testing.
+- A single 2D canvas draws stationary, gently curved scanlines with light falloff at the edges. The interface remains native HTML.
 - Outputs an EDID 1.3 base block for HDMI VSDB compatibility (the HDMI VSDB spec targets EDID 1.3).
 - Timings are generated using CVT with automatic reduced blanking when appropriate.
 - CTA-861 VIC mappings come from `data/cta-861-g-vic.json`.
