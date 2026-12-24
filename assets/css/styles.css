@@ -133,24 +133,7 @@ h1 span {
   margin: 0;
 }
 
-.mode-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.text-action {
-  padding: 4px 0;
-  color: #4b4d51;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-
-.text-action:hover,
+#add-mode:hover,
 .inspect button:enabled:hover {
   color: var(--ink);
   text-decoration: underline;
@@ -159,7 +142,7 @@ h1 span {
 
 #toggle-modes::after,
 #mode-count::after,
-.inspect button::after {
+.inspect button[aria-expanded]::after {
   content: "";
   display: inline-block;
   width: 0.42em;
@@ -179,7 +162,19 @@ h1 span {
 
 /* Mode editor */
 .mode-block + .mode-block {
-  margin-block: 34px;
+  margin-block: 34px 23px;
+}
+
+#add-mode {
+  display: block;
+  min-height: 36px;
+  margin-top: 5px;
+  padding-right: 8px;
+  color: #4b4d51;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
 }
 
 #toggle-modes:not([hidden]) + span {
@@ -331,8 +326,8 @@ h1 span {
 }
 
 /* Preferred timing and advertised modes */
-#output .mode-header {
-  min-height: 27px;
+#output h2 {
+  line-height: 27px;
   margin-bottom: 19px;
 }
 
@@ -484,78 +479,64 @@ h1 span {
   margin: 0;
 }
 
-/* Downloads and inspectors */
-.utility,
-.actions,
-.inspect {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.utility {
-  justify-content: space-between;
-  margin-top: 21px;
-}
-
-.utility button:disabled {
+/* Inspectors and output actions */
+#output button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 
-.actions button {
+.inspect,
+.actions {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.inspect {
+  gap: 21px;
+}
+
+.inspect button {
+  min-height: 44px;
+  padding-right: 3px;
+  color: #484b50;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.inspect button[aria-expanded="true"],
+#copy-hex {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+#copy-hex:not([hidden]),
+#download {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  height: 43px;
-  padding: 0 18px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  border: 1px solid var(--control-border);
-  border-radius: 4px;
 }
 
-.actions button:enabled:hover {
-  background: #e7e8e9;
+#copy-hex {
+  gap: 6px;
+  margin-left: auto;
+  padding-inline: 6px 0;
 }
 
-#download {
-  background: #17181b;
-  border-color: transparent;
-  color: white;
-}
-
-#download:enabled:hover {
-  background: #37383a;
-}
-
+#copy-hex svg,
 #download svg {
-  height: 18px;
-  width: 18px;
+  height: 16px;
+  width: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.65;
+  stroke-width: 1.55;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
-.inspect {
-  gap: 18px;
-}
-
-.inspect button {
-  color: #484b50;
-  font-size: 14px;
-  font-weight: 500;
-  padding: 10px 3px 10px 0;
-}
-
-#details,
-#hex {
-  margin: 20px 0;
+#details {
+  margin: 0 0 20px;
 }
 
 #details div {
@@ -580,6 +561,7 @@ h1 span {
 }
 
 #hex {
+  margin: 3px 0 18px;
   padding: 20px;
   font: 400 14px/1.65 var(--mono);
   font-variant-ligatures: none;
@@ -590,6 +572,42 @@ h1 span {
   text-align: justify;
   text-align-last: justify;
   text-justify: inter-word;
+}
+
+.actions {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.actions button {
+  height: 43px;
+  padding: 0 18px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+}
+
+.actions button:enabled:hover {
+  background: #e7e8e9;
+}
+
+#download {
+  gap: 9px;
+  background: #17181b;
+  border-color: transparent;
+  color: white;
+}
+
+#download:enabled:hover {
+  background: #37383a;
+}
+
+#download svg {
+  height: 18px;
+  width: 18px;
+  stroke-width: 1.65;
 }
 
 .footer {
@@ -688,7 +706,7 @@ h1 span {
   }
 
   .mode-block + .mode-block {
-    margin-block: 28px;
+    margin-block: 28px 18px;
   }
 
   .footer {
@@ -709,12 +727,8 @@ h1 span {
 }
 
 @container (max-width: 525px) {
-  .inspect button span {
-    display: none;
-  }
-
   .inspect {
-    gap: 12px;
+    gap: 18px;
   }
 
   .actions {
@@ -793,26 +807,16 @@ h1 span {
     border: 0;
   }
 
-  .utility {
-    gap: 4px;
-    margin-top: 16px;
-  }
-
-  .actions,
   .inspect {
-    width: 100%;
+    gap: 16px;
   }
 
-  .actions button {
+  #download {
     flex: 1 0 auto;
   }
 
-  .inspect {
-    justify-content: space-between;
-  }
-
-  .inspect button span {
-    display: inline;
+  #clear {
+    padding-inline: 23px;
   }
 }
 
@@ -825,8 +829,14 @@ h1 span {
     font-size: 12px;
     padding-inline: 2px;
   }
+}
 
-  #add-mode {
-    font-size: 13px;
+@container (max-width: 320px) {
+  .inspect {
+    gap: 13px;
+  }
+
+  #toggle-hex span {
+    display: none;
   }
 }

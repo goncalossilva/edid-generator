@@ -10,7 +10,9 @@ Modes use whole numbers: width 320–7680, height 200–4320, and refresh 24–2
 
 The test card shows the preferred timing written to the EDID, which can differ from the default mode if it exceeds the base block’s limits. Expand the mode count to see the advertised refresh rates grouped by resolution and extension.
 
-Use **Clear** beside **Output** to start over: restore the default 4K60 mode and options, remove additional modes, and replace the saved configuration.
+Open **Hex preview** to inspect the bytes and use **Copy hex** to copy them as text. **Download .bin** remains available below the preview.
+
+After you change the configuration, **Clear** appears beside **Download .bin**. It restores the default 4K60 mode and options, removes additional modes, and replaces the saved configuration.
 
 To start from an existing EDID, drag one binary EDID file onto the page. A valid file with supported modes replaces the configurator values; invalid files leave them unchanged. Files are processed locally in your browser. Hex text is not supported.
 

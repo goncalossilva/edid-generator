@@ -218,10 +218,10 @@ function createApp({ storedState = oldState, warnings = [], storageFailure = nul
     "add-mode", "clear", "toggle-modes", "extra-modes", ...Object.values(optionIds), "output", "output-error",
     "result", "aspect-ratio", "preferred-width", "preferred-height", "preferred-refresh", "stats", "mode-report",
     "mode-count", "capabilities", "mode-headings", "mode-rates", "toggle-details", "details", "toggle-hex", "hex",
-    "download", "copy-hex", "notes", "drop-overlay", "import-status", "mode-template",
+    "download", "copy-hex", "copy-hex-label", "notes", "drop-overlay", "import-status", "mode-template",
   ].map((id) => [id, new Element("div", document)]));
   nodes["audio-toggle"].defaultChecked = nodes["audio-toggle"].checked = true;
-  for (const id of ["clear", "drop-overlay", "import-status", "result", "details", "hex"]) nodes[id].hidden = true;
+  for (const id of ["clear", "drop-overlay", "import-status", "result", "details", "hex", "copy-hex"]) nodes[id].hidden = true;
   for (const id of ["download", "copy-hex"]) nodes[id].disabled = true;
   const defaultRow = makeRow({ width: 3840, height: 2160, refresh: 60 }, document);
   const selectors = new Map([[".mode-row[data-default='true']", defaultRow]]);
@@ -321,7 +321,8 @@ function createApp({ storedState = oldState, warnings = [], storageFailure = nul
       createObjectURL(blob) { downloads.push(blob); return `blob:test-${downloads.length}`; },
       revokeObjectURL() {},
     },
-    setTimeout: (callback) => callback(),
+    setTimeout,
+    clearTimeout,
   }, { filename: "assets/js/app.js" });
 
   const rowValues = (row) => Object.fromEntries(["width", "height", "refresh"].map((field) => [
@@ -460,19 +461,49 @@ test("the test card and mode report include a fallback preferred timing not in t
 
 test("switching inspectors and invalidating the output cannot leave a stale preview open", () => {
   const { nodes, defaultRow } = createApp();
+  nodes["toggle-hex"].click();
+  assert.equal(nodes["copy-hex"].hidden, false);
+  assert.equal(nodes.download.disabled, false);
   nodes["toggle-details"].click();
   assert.equal(nodes.details.hidden, false);
+  assert.equal(nodes.hex.hidden, true);
+  assert.equal(nodes["copy-hex"].hidden, true);
   nodes["toggle-hex"].click();
   assert.equal(nodes.details.hidden, true);
   assert.equal(nodes.hex.hidden, false);
+  assert.equal(nodes["copy-hex"].hidden, false);
   defaultRow.querySelector("[data-field='refresh']").value = "";
   defaultRow.fire("input");
   assert.equal(nodes.hex.hidden, true);
+  assert.equal(nodes["copy-hex"].hidden, true);
   assert.equal(nodes["toggle-hex"].disabled, true);
   assert.equal(nodes["toggle-details"].disabled, true);
   nodes.clear.click();
   assert.equal(nodes["toggle-hex"].disabled, false);
   assert.equal(nodes["toggle-details"].disabled, false);
+});
+
+test("copy confirmation follows the latest copy and resets when the output changes", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { nodes } = createApp();
+  const label = nodes["copy-hex-label"];
+  nodes["toggle-hex"].click();
+  nodes["copy-hex"].click();
+  await settle();
+  assert.equal(label.textContent, "Copied");
+  t.mock.timers.tick(800);
+  nodes["copy-hex"].click();
+  await settle();
+  t.mock.timers.tick(800);
+  assert.equal(label.textContent, "Copied");
+  t.mock.timers.tick(800);
+  assert.equal(label.textContent, "Copy hex");
+
+  nodes["copy-hex"].click();
+  await settle();
+  nodes["audio-toggle"].checked = false;
+  nodes["audio-toggle"].fire("change");
+  assert.equal(label.textContent, "Copy hex");
 });
 
 test("invalid default and additional mode edits clear output until the row is fixed", async (t) => {
@@ -522,6 +553,7 @@ test("invalid default and additional mode edits clear output until the row is fi
         assert.equal(app.nodes["output-error"].textContent, "");
         assert.equal(app.nodes.download.disabled, false);
         assert.equal(app.nodes["copy-hex"].disabled, false);
+        app.nodes["toggle-hex"].click();
         app.nodes.download.fire("click");
         app.nodes["copy-hex"].fire("click");
         await settle();
@@ -959,6 +991,7 @@ test("clear recovers invalid default and additional modes with usable new output
       assert.equal(app.document.activeElement, app.defaultRow.querySelector("[data-field='width']"));
       assert.deepEqual(app.saved(), startup.saved());
       assert.deepEqual(createApp({ storedState: app.saved() }).formSettings(), startup.formSettings());
+      app.nodes["toggle-hex"].click();
       app.nodes.download.click();
       app.nodes["copy-hex"].click();
       await settle();

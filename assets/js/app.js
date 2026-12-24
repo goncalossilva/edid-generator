@@ -25,6 +25,7 @@ const inspectors = [
 ];
 const downloadButton = document.getElementById("download");
 const copyHexButton = document.getElementById("copy-hex");
+const copyHexLabel = document.getElementById("copy-hex-label");
 const notes = document.getElementById("notes");
 const dropOverlay = document.getElementById("drop-overlay");
 const importStatus = document.getElementById("import-status");
@@ -56,6 +57,7 @@ const { parseEdid } = window.EdidImport || {};
 
 let lastEdid = null;
 let lastHex = "";
+let copyResetTimer = null;
 let multipleModes = false;
 let dscUserOverride = false;
 let deepColorUserOverride = false;
@@ -458,10 +460,17 @@ function setOutputBytes(bytes) {
   lastEdid = bytes;
   lastHex = bytes ? formatHex(bytes) : "";
   hexOutput.textContent = lastHex;
-  copyHexButton.textContent = "Copy hex";
+  resetCopyFeedback();
   downloadButton.disabled = !bytes;
   copyHexButton.disabled = !bytes;
   for (const [button] of inspectors) button.disabled = !bytes;
+}
+
+function resetCopyFeedback() {
+  if (copyResetTimer === null) return;
+  clearTimeout(copyResetTimer);
+  copyResetTimer = null;
+  copyHexLabel.textContent = "Copy hex";
 }
 
 function showInspector(selected) {
@@ -469,6 +478,7 @@ function showInspector(selected) {
     panel.hidden = panel !== selected;
     button.ariaExpanded = String(!panel.hidden);
   }
+  copyHexButton.hidden = hexOutput.hidden;
 }
 
 function handleGenerate() {
@@ -699,10 +709,9 @@ copyHexButton.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(hex);
     if (hex !== lastHex) return;
-    copyHexButton.textContent = "Copied";
-    setTimeout(() => {
-      copyHexButton.textContent = "Copy hex";
-    }, 1200);
+    clearTimeout(copyResetTimer);
+    copyHexLabel.textContent = "Copied";
+    copyResetTimer = setTimeout(resetCopyFeedback, 1200);
   } catch (err) {
     console.warn("Clipboard error", err);
   }
